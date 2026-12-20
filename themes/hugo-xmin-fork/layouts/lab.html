@@ -1,0 +1,34 @@
+{{ partial "header.html" . }}
+
+{{if not .IsHome }}
+<h1>{{ .Title | markdownify }}</h1>
+{{ end }}
+
+{{ .Content }}
+
+
+<hr>
+<section class="experiment-list">
+<h2> Experiments: </h2>
+<div class="experiment-list-flex">
+{{ with site.Data.experiments }}
+	{{ $enabledExperiments := where .experiments "enabled" true }}
+	{{ with $enabledExperiments }}
+		  {{ range $enabledExperiments }}
+		  <a class="experiment-list-item" href="{{site.BaseURL}}lab/{{.deployment.destination}}">
+			  <h4>{{ .name }}</h4>
+			  {{ with .description }} <p>{{ . }}</p> {{ end }}
+			  <span class="experiment-open-btn"> Open </span>
+		  </a>
+		  {{ end }}
+	{{ else }}
+		<p> Nothing is here, yet </p>
+	{{ end }}
+{{ else }}
+	<p> Nothing is here, yet </p>
+{{ end }}
+</div>
+</section>
+
+
+{{ partial "footer.html" . }}

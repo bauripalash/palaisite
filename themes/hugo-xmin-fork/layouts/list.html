@@ -1,0 +1,55 @@
+{{ partial "header.html" . }}
+
+{{if not .IsHome }}
+<h1>{{ .Title | markdownify }}</h1>
+{{ end }}
+
+{{ .Content }}
+
+
+{{ if .IsHome }}
+	<hr>
+	<section class="experiment-list">
+	<h2> Experiments: </h2>
+	<div class="experiment-list-flex">
+	{{ with site.Data.experiments }}
+		{{ $enabledExperiments := where .experiments "enabled" true }}
+		{{ with $enabledExperiments }}
+			  {{ range $enabledExperiments }}
+			  <a class="experiment-list-item" href="{{site.BaseURL}}lab/{{.deployment.destination}}">
+				  <h4>{{ .name }}</h4>
+				  {{ with .description }} <p>{{ . }}</p> {{ end }}
+				  <span class="experiment-open-btn"> Open </span>
+			  </a>
+			  {{ end }}
+		{{ else }}
+			<p> Nothing is here, yet </p>
+		{{ end }}
+	{{ else }}
+		<p> Nothing is here, yet </p>
+	{{ end }}
+	</div>
+	</section>
+{{ end }}
+
+<hr>
+{{ with site.Data.readings }} 
+<section class="post-list">
+	<h2> {{ .title }}: </h2>
+	{{ with .articles }}
+	<ul>
+		{{ range sort . "date" "desc" }}
+	  <li>
+		<span class="date">{{ .date | time.Format "January 2, 2006" }} : </span>
+		<a href="{{ .url }}">{{ .title | markdownify }}</a>
+		{{ with .description }} <p> {{ . }} </p> {{ end }}
+	  </li>
+	  {{ end }}
+	</ul>
+	{{else}}
+	<p> Nothing to see here, yet! </p/>
+	{{ end }}
+</section>
+{{ end }}
+
+{{ partial "footer.html" . }}
