@@ -1,0 +1,13 @@
+title = "Featured Readings"
+
+[[articles]]
+title = "Building Frops AO"
+date = 2026-12-18
+description = "Experiments in training a model that only knows addition."
+url = "https://palashbauri.in/..."
+
+[[articles]]
+title = "Exploring Machine Learning"
+date = 2026-12-17
+description = "Notes and observations from my ML experiments."
+url = "https://palashbauri.in/..."

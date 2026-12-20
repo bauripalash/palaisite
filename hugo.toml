@@ -1,0 +1,30 @@
+baseURL = 'https://ai.palashbauri.in/'
+locale = 'en-us'
+title = "Palash's AI Research"
+theme = "hugo-xmin-fork"
+
+[permalinks]
+note = "/note/:year/:month/:day/:slug/"
+post = "/post/:year/:month/:day/:slug/"
+
+[[menu.main]]
+name = "Home"
+url = ""
+weight = 1
+
+[[menu.main]]
+name = "About"
+url = "about/"
+weight = 2
+
+[[menu.main]]
+name = "Experiments"
+url = "lab/"
+weight = 3
+
+[params]
+footer = "&copy; [Palash Bauri](https://palashbauri.in) | [Github](https://github.com/bauripalash) | [Bluesky](https://bsky.app/profile/palashbauri.in)"
+
+[markup.goldmark.renderer]
+unsafe = true
+

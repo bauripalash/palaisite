@@ -1,0 +1,36 @@
+output = "public"
+labtree = "lab"
+workdir = ".lab-build"
+
+[[experiments]]
+name = "Frops AO"
+description = "A Simple Addition Only AI Model"
+enabled = true
+
+[experiments.deployment]
+repository = "https://github.com/bauripalash/palai.git"
+branch = "main"
+source = "frops/fropsao"
+clonedir = "fropsao"
+destination = "fropsao"
+
+[experiments.build]
+enabled = false
+
+
+[[experiments]]
+name = "Frops"
+description = "A Simple Four Operation Only AI Model"
+enabled = true
+
+[experiments.deployment]
+repository = "https://github.com/bauripalash/palai.git"
+branch = "main"
+source = "frops/py"
+clonedir = "cfrops"
+destination = "frops"
+
+[experiments.build]
+enabled = true
+command = ["uv", "venv"]
+output = "frops"
