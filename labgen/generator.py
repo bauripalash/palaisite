@@ -29,10 +29,9 @@ class ExpGen:
         with open(self.toml_path, "rb") as f:
             data = tomllib.load(f)
             self.labconf = LabConfig.from_dict(data)
-            self.output = Path(self.labconf.output) / self.labconf.labtree
-            self.template = (
-                Path(self.labconf.output) / self.labconf.templatefile
-            )
+            output_root = Path(self.labconf.output).resolve()
+            self.output = safepath(output_root, self.labconf.labtree)
+            self.template = safepath(output_root, self.labconf.templatefile)
 
     def load_template(self) -> None:
         with open(self.template, "r") as f:
@@ -40,7 +39,7 @@ class ExpGen:
 
     # Create the working directory
     def make_workdir(self) -> None:
-        workdir = Path(self.labconf.workdir)
+        workdir = Path(self.labconf.workdir).resolve()
         try:
             workdir.mkdir(parents=True, exist_ok=True)
         except OSError as e:
@@ -50,11 +49,11 @@ class ExpGen:
         self.workdir = workdir
 
     def get_exp_deploy_source(self, exp: ExperimentConfig) -> Path:
-        repo_dir = self.workdir / exp.deployment.clonedir
-        source_dir = repo_dir / exp.deployment.source
+        repo_dir = safepath(self.workdir, exp.deployment.clonedir)
+        source_dir = safepath(repo_dir, exp.deployment.source)
 
         if exp.build.enabled and exp.build.output:
-            return source_dir / exp.build.output
+            return safepath(source_dir, exp.build.output)
 
         return source_dir
 
@@ -79,9 +78,9 @@ class ExpGen:
 
     def deploy_experiment(self, exp: ExperimentConfig) -> None:
         source = self.get_exp_deploy_source(exp)
-        dest = self.output / exp.deployment.destination
-        temp = dest.with_name(f"{dest.name}.tmp")
-        entry = source / exp.deployment.entry
+        dest = safepath(self.output, exp.deployment.destination)
+        temp = safepath(self.output, f"{exp.deployment.destination}.tmp")
+        entry = safepath(source, exp.deployment.entry)
 
         if not source.is_dir():
             raise FileNotFoundError(
@@ -117,7 +116,7 @@ class ExpGen:
                 exp.deployment.branch,
                 "--single-branch",
                 exp.deployment.repository,
-                str(exp.deployment.clonedir),
+                str(safepath(self.workdir, exp.deployment.clonedir)),
             ],
             cwd=self.workdir,
             check=True,
@@ -128,14 +127,14 @@ class ExpGen:
     def build_experiment(self, exp: ExperimentConfig) -> None:
         print(f"\t[*] Building '{exp.name}'")
         print(f"\t\t* Cloning repository at '{exp.deployment.destination}'")
-        repo_dir = self.workdir / exp.deployment.clonedir
+        repo_dir = safepath(self.workdir, exp.deployment.clonedir)
 
         if repo_dir.exists():
             shutil.rmtree(repo_dir)
 
         repo = self.clone_experiment(exp)
 
-        source_dir = repo / exp.deployment.source
+        source_dir = safepath(repo, exp.deployment.source)
 
         if not source_dir.is_dir():
             raise FileNotFoundError(
@@ -148,7 +147,7 @@ class ExpGen:
 
             assert exp.build.output is not None
 
-            output = source_dir / exp.build.output
+            output = safepath(source_dir, exp.build.output)
 
             if not output.is_dir():
                 raise FileNotFoundError(

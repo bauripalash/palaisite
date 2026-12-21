@@ -12,6 +12,11 @@ def check_git() -> str:
 
 
 def safepath(base: Path, relative: str | Path) -> Path:
+    relative = Path(relative)
+
+    if relative.is_absolute():
+        raise ValueError(f"Expected relative path, got '{relative}'")
+
     base = base.resolve()
     target = (base / relative).resolve()
 
