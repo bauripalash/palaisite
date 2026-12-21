@@ -1,155 +1,11 @@
-import argparse
-from dataclasses import dataclass, field
 import os
-from pathlib import Path
+import html
+import tomllib
 import shutil
 import subprocess
-import tomllib
-from typing import Any
-
-DEFAULT_TOML_PATH = "data/experiments.toml"
-
-
-# Deployment Configuration for Experiment
-@dataclass
-class DeploymentConfig:
-    # git repository link
-    repository: str
-    # Where the repository will be cloned inside the working directory
-    clonedir: str
-    # Inside the repository, in which directory our experiment directory lives
-    source: str
-    # In which path the experiment will be deployed [domain]/[lab]/[destination]
-    destination: str
-    # The branch of the repository
-    branch: str = "main"
-
-    def __post_init__(self) -> None:
-        if not self.repository.strip():
-            raise ValueError("Deployment 'repository' cannot be empty")
-
-        if not self.destination.strip():
-            raise ValueError("Deployment 'destination' cannot be empty")
-
-
-# Build Configuration for Experiments [Optional]
-@dataclass
-class BuildConfig:
-    # Does this experiment has building step
-    enabled: bool = False
-    # build command for building the experiment
-    command: list[str] = field(default_factory=list)
-    # Where the build step will put the output files 
-    # in respective to the source directory
-    output: str | None = None
-
-    def __post_init__(self) -> None:
-        if self.enabled:
-            if not self.command:
-                raise ValueError(
-                    "Build 'command' must be provided when building is enabled"
-                )
-            if not self.output or not self.output.strip():
-                raise ValueError(
-                    "Build 'output' must be provided when building is enabled"
-                )
-
-
-# Base Experiment Configuration
-@dataclass
-class ExperimentConfig:
-    # Name of the experiment
-    name: str
-    # Description of the experiment
-    description: str
-    # Should the experiment be deployed
-    enabled: bool
-    # Deployment config for this experiment
-    deployment: DeploymentConfig
-    # Build config for this experiment
-    build: BuildConfig = field(default_factory=BuildConfig)
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> ExperimentConfig:
-        return cls(
-            name=data["name"],
-            description=data["description"],
-            enabled=data["enabled"],
-            deployment=DeploymentConfig(**data["deployment"]),
-            build=BuildConfig(**data.get("build", {})),
-        )
-
-
-# Base Configuration
-@dataclass
-class LabConfig:
-    # Output directory where the experiments will be deployed
-    # should be same as hugo `output` directory
-    output: str
-    # The path for experiments [domain]/[labtree]/[experiment]
-    labtree: str
-    # Working directory where the repos will cloned and built
-    workdir: str
-    # List of experiments
-    experiments: list[ExperimentConfig] = field(default_factory=list)
-
-    def __post_init__(self) -> None:
-        seen_names: set[str] = set()
-        seen_dests: set[str] = set()
-
-        for ex in self.experiments:
-            if not ex.enabled:
-                continue
-            if ex.name in seen_names:
-                raise ValueError(f"Duplicate experiment name found '{ex.name}'")
-            seen_names.add(ex.name)
-
-            dest = ex.deployment.destination
-            if dest in seen_dests:
-                raise ValueError(
-                    f"Duplicate experiment destination found '{dest}'"
-                )
-            seen_dests.add(dest)
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> LabConfig:
-        exps: list[ExperimentConfig] = []
-        for e in data.get("experiments", []):
-            exps.append(ExperimentConfig.from_dict(e))
-
-        return cls(
-            output=data["output"],
-            labtree=data["labtree"],
-            workdir=data["workdir"],
-            experiments=exps,
-        )
-
-
-class CliArgs(argparse.Namespace):
-    toml_file: str = DEFAULT_TOML_PATH
-    pass
-
-
-def cli() -> CliArgs:
-    parser = argparse.ArgumentParser()
-
-    _ = parser.add_argument(
-        "-t",
-        "--toml-file",
-        type=str,
-        default=DEFAULT_TOML_PATH,
-        help="Path to experiments TOML data",
-    )
-    return parser.parse_args(namespace=CliArgs())
-
-
-def check_git() -> str:
-    git = shutil.which("git")
-    if git is None:
-        raise RuntimeError(
-            "Git executable not found. Please make sure git is available"
-        )
-    return git
+from pathlib import Path
+from config import LabConfig, ExperimentConfig
+from utils import check_git, safepath
 
 
 class ExpGen:
@@ -160,6 +16,8 @@ class ExpGen:
         self.git: str
         self.workdir: Path
         self.output: Path
+        self.template: Path
+        self.rawtmpl: str
 
     # Load TOML config
     def load_data(self) -> None:
@@ -172,7 +30,13 @@ class ExpGen:
             data = tomllib.load(f)
             self.labconf = LabConfig.from_dict(data)
             self.output = Path(self.labconf.output) / self.labconf.labtree
-            
+            self.template = (
+                Path(self.labconf.output) / self.labconf.templatefile
+            )
+
+    def load_template(self) -> None:
+        with open(self.template, "r") as f:
+            self.rawtmpl = f.read()
 
     # Create the working directory
     def make_workdir(self) -> None:
@@ -194,20 +58,47 @@ class ExpGen:
 
         return source_dir
 
+    def build_html_entry(self, exp: ExperimentConfig, ct: str) -> str:
+        replacements = {
+            "META_TITLE": html.escape(exp.name, quote=True),
+            "META_DESCRIPTION": html.escape(exp.description, quote=True),
+            "RAW_CONTENT": ct,
+        }
+
+        tmpl = self.rawtmpl
+
+        for marker, val in replacements.items():
+            token = "{{" + marker + "}}"
+
+            if token not in tmpl:
+                raise ValueError(f"Missing template marker : '{token}'")
+
+            tmpl = tmpl.replace(token, val)
+
+        return tmpl
+
     def deploy_experiment(self, exp: ExperimentConfig) -> None:
         source = self.get_exp_deploy_source(exp)
         dest = self.output / exp.deployment.destination
         temp = dest.with_name(f"{dest.name}.tmp")
+        entry = source / exp.deployment.entry
 
         if not source.is_dir():
             raise FileNotFoundError(
                 f"Deployment source directory not found {source}"
             )
 
+        if not entry.is_file(follow_symlinks=False):
+            raise FileNotFoundError(f"Deployment entry file not found {entry}")
+
         if temp.exists():
             shutil.rmtree(temp)
 
         _ = shutil.copytree(source, temp)
+
+        with open(entry, "r") as f:
+            with open(temp / exp.deployment.entry, "w") as o:
+                _ = o.write(self.build_html_entry(exp, f.read()))
 
         if dest.exists():
             shutil.rmtree(dest)
@@ -254,6 +145,16 @@ class ExpGen:
         if exp.build.enabled:
             print("\t\t[*] Running build command")
             _ = subprocess.run(exp.build.command, cwd=source_dir, check=True)
+
+            assert exp.build.output is not None
+
+            output = source_dir / exp.build.output
+
+            if not output.is_dir():
+                raise FileNotFoundError(
+                    f"Build output directory not found {output}"
+                )
+
             print("\t\t[/] Finished running build command")
 
         print(f"\t[/] Finished Building '{exp.name}'")
@@ -273,7 +174,6 @@ class ExpGen:
 
             self.deploy_experiment(ex)
 
-
     def setup(self) -> None:
         print("===== Starting LabGen Script =====")
         print()
@@ -284,6 +184,7 @@ class ExpGen:
         self.load_data()
         print("[-] Finished loading Experiments config")
         self.make_workdir()
+        self.load_template()
         print(f"[+] Created working directory at '{self.workdir}'")
         print(f"[+] Building Experiments [{len(self.labconf.experiments)}]")
         self.build_all_experiments()
@@ -293,13 +194,3 @@ class ExpGen:
         print(f"[-] Finished Deploying Experiments")
         print()
         print("===== Finished LabGen Script =====")
-
-
-def main():
-    args = cli()
-    x = ExpGen(args.toml_file)
-    x.setup()
-
-
-if __name__ == "__main__":
-    main()

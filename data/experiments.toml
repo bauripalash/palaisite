@@ -1,6 +1,8 @@
 output = "public"
 labtree = "lab"
 workdir = ".lab-build"
+templatefile = "lab-template.html"
+
 
 [[experiments]]
 name = "Frops AO"
@@ -8,10 +10,12 @@ description = "A Simple Addition Only AI Model"
 enabled = true
 
 [experiments.deployment]
-repository = "https://github.com/bauripalash/palai.git"
-branch = "main"
-source = "frops/fropsao"
+# demo not real
+repository = "https://github.com/bauripalash/simpleurlshortener.git" 
+branch = "master"
+source = "."
 clonedir = "fropsao"
+entry = "index.html"
 destination = "fropsao"
 
 [experiments.build]
@@ -21,13 +25,14 @@ enabled = false
 [[experiments]]
 name = "Frops"
 description = "A Simple Four Operation Only AI Model"
-enabled = true
+enabled = false
 
 [experiments.deployment]
 repository = "https://github.com/bauripalash/palai.git"
 branch = "main"
 source = "frops/py"
 clonedir = "cfrops"
+entry = "index.html"
 destination = "frops"
 
 [experiments.build]

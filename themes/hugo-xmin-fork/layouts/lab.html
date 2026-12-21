@@ -11,7 +11,7 @@
 <section class="experiment-list">
 <h2> Experiments: </h2>
 <div class="experiment-list-flex">
-{{ with site.Data.experiments }}
+{{ with hugo.Data.experiments }}
 	{{ $enabledExperiments := where .experiments "enabled" true }}
 	{{ with $enabledExperiments }}
 		  {{ range $enabledExperiments }}
