@@ -1,11 +1,12 @@
 import os
 import html
+import sys
 import tomllib
 import shutil
 import subprocess
 from pathlib import Path
-from config import LabConfig, ExperimentConfig
-from utils import check_git, safepath
+from .config import LabConfig, ExperimentConfig
+from .utils import check_git, safepath
 
 
 class ExpGen:
@@ -57,11 +58,30 @@ class ExpGen:
 
         return source_dir
 
+    def extract_content(self, raw : str) -> str:
+        if os.environ.get("ISLOCAL") is not None:
+            return raw
+
+        start_marker = "<!-- LABGEN:START -->"
+        end_marker = "<!-- LABGEN:END -->"
+
+        start = raw.find(start_marker)
+        if start == -1:
+            raise ValueError("Labgen experiment entry start marker not found")
+
+        end = raw.find(end_marker, start + len(start_marker))
+
+        if end == -1:
+            raise ValueError("Labgen experiment entry end marker not found")
+        start += len(start_marker)
+        return raw[start:end].strip()
+
+
     def build_html_entry(self, exp: ExperimentConfig, ct: str) -> str:
         replacements = {
             "META_TITLE": html.escape(exp.name, quote=True),
             "META_DESCRIPTION": html.escape(exp.description, quote=True),
-            "RAW_CONTENT": ct,
+            "RAW_CONTENT": self.extract_content(ct),
         }
 
         tmpl = self.rawtmpl

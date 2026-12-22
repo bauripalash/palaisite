@@ -1,5 +1,5 @@
-from cli import cli
-from generator import ExpGen
+from .cli import cli
+from .generator import ExpGen
 
 
 def main():

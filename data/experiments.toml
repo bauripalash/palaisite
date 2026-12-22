@@ -5,15 +5,15 @@ templatefile = "lab-template.html"
 
 
 [[experiments]]
-name = "Frops AO"
-description = "A Simple Addition Only AI Model"
+name = "Frops"
+description = "A Simple Four Operation Only AI Model"
 enabled = true
 
 [experiments.deployment]
 # demo not real
-repository = "https://github.com/bauripalash/simpleurlshortener.git" 
-branch = "master"
-source = "."
+repository = "https://github.com/bauripalash/palai.git" 
+branch = "main"
+source = "frops/web"
 clonedir = "fropsao"
 entry = "index.html"
 destination = "fropsao"
